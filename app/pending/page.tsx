@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import LandScreen from "@/app/components/LandScreen";
 import { LAND_BRAND } from "@/lib/brand";
@@ -11,7 +12,21 @@ export const metadata: Metadata = {
   title: "ยังไม่มีสิทธิ์ใช้งาน",
 };
 
-export default async function PendingPage() {
+export default function PendingPage() {
+  return (
+    <Suspense
+      fallback={
+        <LandScreen title="กำลังตรวจสิทธิ์" lede="กำลังตรวจว่าบัญชีนี้มีโปรไฟล์ในระบบหรือยัง">
+          <p className="text-sm leading-6 text-slate-300">รอสักครู่</p>
+        </LandScreen>
+      }
+    >
+      <PendingContent />
+    </Suspense>
+  );
+}
+
+async function PendingContent() {
   if (!landAuthConfigured()) redirect("/login");
   const supabase = await createLandClient();
   const userId = await landUserId(supabase as unknown as LandAuthClient);
