@@ -1,4 +1,4 @@
--- Land Desk on the hub project https://aozoakeghslgnhdegdyr.supabase.co
+-- Land Desk on the Singapore hub https://ugtwqpfqnvbdcgvkftht.supabase.co
 -- Paste this file once in the Hub SQL editor. It creates schema land only.
 -- Tables: profiles, customers, land_assets, contracts, commission_splits.
 -- No rows are copied. No auth users are created. The old project
