@@ -45,8 +45,11 @@ function bindCookies(request: NextRequest, state: { response: NextResponse; jar:
 }
 
 export async function updateSession(request: NextRequest) {
-  const state = { response: NextResponse.next({ request }), jar: new Map<string, SessionCookie>() };
   const path = request.nextUrl.pathname;
+  // เส้นนี้ออกจากระบบเอง ห้ามต่ออายุคุกกี้ sb ไม่เช่นนั้นเซสชัน Hub ถูกเขียนกลับ
+  if (path === "/auth/logout") return NextResponse.next({ request });
+
+  const state = { response: NextResponse.next({ request }), jar: new Map<string, SessionCookie>() };
   const preview = request.nextUrl.searchParams.get("preview") === "1";
 
   let signedIn = false;
