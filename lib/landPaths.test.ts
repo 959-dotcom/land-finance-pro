@@ -72,5 +72,8 @@ describe("การส่งต่อจาก Hub เข้าแดชบอ�
       redirectTo: "/dashboard",
     });
     assert.deepEqual(landAccessDecision({ pathname: "/auth/hub", signedIn: true, profile: "found" }), { allow: true });
+    assert.deepEqual(landAccessDecision({ pathname: "/auth/logout", signedIn: true, profile: "found" }), { allow: true });
+    assert.deepEqual(landAccessDecision({ pathname: "/auth/logout", signedIn: true, profile: "missing" }), { allow: true });
+    assert.deepEqual(landAccessDecision({ pathname: "/auth/logout", signedIn: false, profile: "missing" }), { allow: true });
   });
 });

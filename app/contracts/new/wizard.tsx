@@ -392,11 +392,11 @@ export default function ContractWizard() {
         area_size: areaSize.trim(),
         province: province.trim(),
         district: district.trim(),
-        latitude: latitude.trim(),
-        longitude: longitude.trim(),
+        latitude: latitude.trim() || null,
+        longitude: longitude.trim() || null,
         map_url: storedMap,
-        appraised_value: appraisedValue.trim(),
-        nearby_appraised_value: nearbyValue.trim(),
+        appraised_value: appraisedValue.trim() || null,
+        nearby_appraised_value: nearbyValue.trim() || null,
         deed_images: photos.flatMap((photo) => (photo.storagePath ? [photo.storagePath] : [])),
       })
       .select("id")
