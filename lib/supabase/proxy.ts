@@ -1,99 +1,75 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { isLandMemberPath, signedOutEntry } from "../landPaths";
-import { isOpenPath } from "../staff";
+import { copyAuthCookies, type SessionCookie } from "../authCookies";
+import { landAccessDecision, type LandProfileState } from "../landPaths";
+import { landUserId, readLandProfile, type LandAuthClient, type LandProfileClient } from "../landSession";
 import { LAND_SCHEMA, LAND_SUPABASE_URL, landAnonKey, landAuthConfigured } from "./land";
-import { SUPABASE_ANON_KEY, SUPABASE_URL } from "./public";
 
-function redirectTo(request: NextRequest, pathname: string, session: NextResponse) {
+const CACHE_HEADERS = ["cache-control", "expires", "pragma"];
+
+function redirectTo(request: NextRequest, pathname: string, state: { response: NextResponse; jar: Map<string, SessionCookie> }) {
   const url = request.nextUrl.clone();
   url.pathname = pathname;
   url.search = "";
   const response = NextResponse.redirect(url);
-  session.cookies.getAll().forEach((cookie) => {
-    response.cookies.set(cookie.name, cookie.value);
+  copyAuthCookies([...state.jar.values()], (cookie) => {
+    response.cookies.set(cookie.name, cookie.value, cookie.options);
   });
+  for (const header of CACHE_HEADERS) {
+    const value = state.response.headers.get(header);
+    if (value) response.headers.set(header, value);
+  }
   return response;
 }
 
-function bindCookies(request: NextRequest, state: { response: NextResponse }) {
-  const jar = new Map<string, { name: string; value: string; options?: Parameters<NextResponse["cookies"]["set"]>[2] }>();
+function bindCookies(request: NextRequest, state: { response: NextResponse; jar: Map<string, SessionCookie> }) {
   return {
     getAll() {
       return request.cookies.getAll();
     },
-    setAll(cookiesToSet: { name: string; value: string; options?: Parameters<NextResponse["cookies"]["set"]>[2] }[]) {
+    setAll(cookiesToSet: SessionCookie[], headers?: Record<string, string>) {
       cookiesToSet.forEach((cookie) => {
         request.cookies.set(cookie.name, cookie.value);
-        jar.set(cookie.name, cookie);
+        state.jar.set(cookie.name, cookie);
       });
       const next = NextResponse.next({ request });
-      jar.forEach((cookie) => {
+      copyAuthCookies([...state.jar.values()], (cookie) => {
         next.cookies.set(cookie.name, cookie.value, cookie.options);
       });
+      if (headers) {
+        for (const [key, value] of Object.entries(headers)) next.headers.set(key, value);
+      }
       state.response = next;
     },
   };
 }
 
 export async function updateSession(request: NextRequest) {
-  const state = { response: NextResponse.next({ request }) };
-  const cookies = bindCookies(request, state);
-
-  const air = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, { cookies });
-  const land = landAuthConfigured()
-    ? createServerClient(LAND_SUPABASE_URL, landAnonKey(), {
-        db: { schema: LAND_SCHEMA },
-        cookies,
-      })
-    : null;
-
-  const { data: airClaims } = await air.auth.getClaims();
-  let landClaims: { claims?: { sub?: unknown } } | null = null;
-  if (land) {
-    try {
-      landClaims = (await land.auth.getClaims()).data;
-    } catch {
-      landClaims = null;
-    }
-  }
-  const airUserId = typeof airClaims?.claims?.sub === "string" ? airClaims.claims.sub : "";
-  const landUserId = typeof landClaims?.claims?.sub === "string" ? landClaims.claims.sub : "";
+  const state = { response: NextResponse.next({ request }), jar: new Map<string, SessionCookie>() };
   const path = request.nextUrl.pathname;
+  const preview = request.nextUrl.searchParams.get("preview") === "1";
 
-  if (isOpenPath(path)) return state.response;
+  let signedIn = false;
+  let profile: LandProfileState = "missing";
 
-  const { data: account } = airUserId
-    ? await air.from("staff_accounts").select("status, role").eq("user_id", airUserId).maybeSingle()
-    : { data: null };
-  let profile: { id: string } | null = null;
-  if (land && landUserId) {
-    try {
-      const result = await land.from("profiles").select("id").eq("id", landUserId).maybeSingle();
-      profile = result.data;
-    } catch {
-      profile = null;
+  if (landAuthConfigured()) {
+    const land = createServerClient(LAND_SUPABASE_URL, landAnonKey(), {
+      db: { schema: LAND_SCHEMA },
+      cookies: bindCookies(request, state),
+    });
+    const userId = await landUserId(land as unknown as LandAuthClient);
+    signedIn = Boolean(userId);
+    if (userId) {
+      try {
+        profile = await readLandProfile(land as unknown as LandProfileClient, userId);
+      } catch (error) {
+        console.error("land.profiles lookup failed", error instanceof Error ? error.message : error);
+        profile = "error";
+      }
     }
   }
 
-  if (isLandMemberPath(path)) {
-    if (profile) return state.response;
-    if (account?.status === "approved" && path === "/dashboard") return state.response;
-    if (!airUserId && !landUserId) return redirectTo(request, signedOutEntry(path), state.response);
-    if (account?.status === "approved") return redirectTo(request, "/", state.response);
-    return redirectTo(request, "/pending", state.response);
-  }
-
-  if (!account || account.status !== "approved") {
-    if (profile) {
-      if (path === "/dashboard") return state.response;
-      return redirectTo(request, "/dashboard", state.response);
-    }
-    if (!airUserId) return redirectTo(request, signedOutEntry(path), state.response);
-    return redirectTo(request, "/pending", state.response);
-  }
-  if (path.startsWith("/approvals") && account.role !== "admin") {
-    return redirectTo(request, "/", state.response);
-  }
+  const decision = landAccessDecision({ pathname: path, signedIn, profile, preview });
+  if (!decision.allow) return redirectTo(request, decision.redirectTo, state);
   return state.response;
 }

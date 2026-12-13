@@ -1,4 +1,4 @@
-/** Land Desk data lives in schema land on the Singapore hub. Air stays on its own project. */
+/** Land Desk data lives in schema land on the Singapore hub. */
 export const LAND_SCHEMA = "land" as const;
 
 /** Singapore hub (ref ugtwqpfqnvbdcgvkftht). Used when the land URL env is unset. */
@@ -11,7 +11,6 @@ function clean(value: string | undefined) {
 /**
  * Public hub URL for the Land client.
  * NEXT_PUBLIC_LAND_SUPABASE_URL overrides the Singapore fallback.
- * Air shop reads NEXT_PUBLIC_SUPABASE_URL from lib/supabase/public.ts.
  */
 export function landSupabaseUrl(configured = process.env.NEXT_PUBLIC_LAND_SUPABASE_URL) {
   return clean(configured) || LAND_SUPABASE_FALLBACK_URL;

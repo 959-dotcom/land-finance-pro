@@ -12,7 +12,8 @@
     "test:wizard": "tsx --test lib/mapLink.test.ts lib/contractAlert.test.ts",
     "test:dashboard": "tsx --test lib/dashboardData.test.ts lib/backupFile.test.ts",
     "test:engine": "tsx --test lib/financeEngine.test.ts",
-    "test:valuation": "tsx --test lib/valuationQuote.test.ts"
+    "test:valuation": "tsx --test lib/valuationQuote.test.ts",
+    "test": "tsx --test lib/*.test.ts"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.2",
