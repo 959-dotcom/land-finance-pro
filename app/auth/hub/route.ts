@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
+import { copyAuthCookies, sessionCookiesIssued, type SessionCookie } from "@/lib/authCookies";
 import { accountStop, handoffStopPage, isLandSupabaseUrl, type HandoffStop } from "@/lib/handoffPage";
 import { consumeHandoffJti, readHandoffSecret, verifyLandHandoff } from "@/lib/hubHandoff";
 import { findAuthUserByEmail, recoveryHashForExistingUser } from "@/lib/landAccount";
@@ -85,24 +86,31 @@ export async function POST(request: NextRequest) {
   if (link.status !== "ok") return stop("session");
 
   const response = NextResponse.redirect(new URL("/dashboard", request.url), 303);
-  response.headers.set("cache-control", "no-store");
   response.headers.set("referrer-policy", "no-referrer");
+  const issued: SessionCookie[] = [];
   const supabase = createServerClient(LAND_SUPABASE_URL, anonKey, {
     db: { schema: LAND_SCHEMA },
     cookies: {
       getAll() {
         return request.cookies.getAll();
       },
-      setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value, options }) => {
-          response.cookies.set(name, value, options);
+      setAll(cookiesToSet, headers) {
+        issued.splice(0, issued.length, ...cookiesToSet);
+        copyAuthCookies(cookiesToSet, (cookie) => {
+          response.cookies.set(cookie.name, cookie.value, cookie.options);
         });
+        for (const [key, value] of Object.entries(headers ?? {})) response.headers.set(key, value);
       },
     },
   });
   // แฮช recovery เปิดเซสชันของบัญชีเดิม โดยไม่ตั้งรหัสผ่านใหม่
   const verified = await supabase.auth.verifyOtp({ type: "recovery", token_hash: link.tokenHash });
   if (verified.error || !verified.data.session) return stop("session");
+  // ใส่คุกกี้ชุดล่าสุดลง 303 อีกครั้ง กันชุดที่ถูกเขียนระหว่างทางหายจากคำตอบ
+  copyAuthCookies(issued, (cookie) => {
+    response.cookies.set(cookie.name, cookie.value, cookie.options);
+  });
+  if (!sessionCookiesIssued(issued)) return stop("session");
   return response;
 }
 

@@ -3,9 +3,6 @@ import { Geist } from "next/font/google";
 import { ThemeProvider } from "next-themes";
 import { LAND_BRAND, LAND_SHORT } from "@/lib/brand";
 import "./globals.css";
-import "./shop-theme.css";
-import AuthShell from "./components/AuthShell";
-import BackHome from "./components/BackHome";
 import RegisterPwa from "./components/RegisterPwa";
 
 const defaultUrl = process.env.VERCEL_URL
@@ -56,10 +53,7 @@ export default function RootLayout({
           disableTransitionOnChange
         >
           <RegisterPwa />
-          <AuthShell>
-            <BackHome />
-            {children}
-          </AuthShell>
+          {children}
         </ThemeProvider>
       </body>
     </html>
