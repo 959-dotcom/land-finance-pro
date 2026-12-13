@@ -8,14 +8,7 @@ import LandScreen, { landButtonClass, landFieldClass } from "@/app/components/La
 import { createLandClient } from "@/lib/supabase/client";
 import { landAuthConfigured } from "@/lib/supabase/land";
 import { asUuid } from "@/lib/landProfile";
-import {
-  generateInviteCode,
-  landAuthError,
-  landPasswordError,
-  normalizeThaiPhone,
-  phoneAuthError,
-  phoneToAuthEmail,
-} from "@/lib/phoneAuth";
+import { landPasswordError, normalizeThaiPhone, phoneAuthError } from "@/lib/phoneAuth";
 
 type Gate = "restricted" | "form";
 
@@ -105,29 +98,25 @@ export default function RegisterScreen({ initialRef }: { initialRef: string }) {
     }
     setInviterId(resolvedInviter);
 
-    let inviteCode = generateInviteCode();
-    const remoteCode = await supabase.rpc("generate_invite_code");
-    if (!remoteCode.error && typeof remoteCode.data === "string" && remoteCode.data) {
-      inviteCode = remoteCode.data;
+    // สมัครผ่านเซิร์ฟเวอร์ เพราะ Hub จะปิด public sign-up
+    let response: Response;
+    try {
+      response = await fetch("/api/register", {
+        method: "POST",
+        headers: { accept: "application/json", "content-type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ fullName, phone, password, confirm, ref }),
+      });
+    } catch {
+      setError("ทำรายการไม่สำเร็จ");
+      setBusy(false);
+      return;
     }
-
-    const email = phoneToAuthEmail(normalized);
-    const { data, error: signError } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: {
-          account_kind: "land_member",
-          phone: normalized,
-          full_name: fullName.trim(),
-          invite_code: inviteCode,
-          referral_code: ref,
-        },
-      },
-    });
-    if (signError || !data.user) {
-      const text = landAuthError(signError);
-      if (text === "ลิงก์แนะนำไม่ถูกต้อง") {
+    const payload = (await response.json().catch(() => null)) as { ok?: boolean; error?: string; code?: string } | null;
+    if (!response.ok || !payload?.ok) {
+      const text = payload?.error || "ทำรายการไม่สำเร็จ";
+      if (payload?.code === "invalid_referral" || text === "ลิงก์แนะนำไม่ถูกต้อง") {
+        setInviterId(null);
         setGate("restricted");
         setBusy(false);
         return;
@@ -135,35 +124,6 @@ export default function RegisterScreen({ initialRef }: { initialRef: string }) {
       setError(text);
       setBusy(false);
       return;
-    }
-
-    if (!data.session) {
-      const second = await supabase.auth.signInWithPassword({ email, password });
-      if (second.error) {
-        setError(landAuthError(second.error));
-        setBusy(false);
-        return;
-      }
-    }
-
-    const existing = await supabase.from("profiles").select("id").eq("id", data.user.id).maybeSingle();
-    if (!existing.data) {
-      const inserted = await supabase.from("profiles").insert({
-        id: data.user.id,
-        phone: normalized,
-        full_name: fullName.trim(),
-        invite_code: inviteCode,
-        referred_by: resolvedInviter,
-        role: "member",
-      });
-      if (inserted.error) {
-        const again = await supabase.from("profiles").select("id").eq("id", data.user.id).maybeSingle();
-        if (!again.data) {
-          setError("สมัครแล้ว แต่ยังบันทึกโปรไฟล์ไม่ได้");
-          setBusy(false);
-          return;
-        }
-      }
     }
 
     router.push("/dashboard");

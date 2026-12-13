@@ -30,6 +30,7 @@ export function isLandAssetPath(pathname: string) {
   );
 }
 
+/** เส้นทางที่เปิดได้ก่อนมีเซสชัน รวม POST /api/register ซึ่ง proxy ต้องไม่เด้งไปหน้าเข้าสู่ระบบ */
 export function isLandPublicPath(pathname: string) {
   return (
     pathname === "/login" ||
@@ -37,7 +38,8 @@ export function isLandPublicPath(pathname: string) {
     pathname === "/register" ||
     pathname.startsWith("/register/") ||
     pathname === "/auth" ||
-    pathname.startsWith("/auth/")
+    pathname.startsWith("/auth/") ||
+    pathname === "/api/register"
   );
 }
 
