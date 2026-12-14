@@ -1,51 +1,13 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { loadGoogleMaps } from "@/lib/googleMapsLoader";
 import { mapCamera } from "@/lib/mapLink";
 
 type LatLngPoint = { lat: () => number; lng: () => number };
 type MapClick = { latLng?: LatLngPoint | null };
 type InnerMap = { addListener: (name: string, handler: (event: MapClick) => void) => { remove: () => void }; panTo: (point: { lat: number; lng: number }) => void };
 type MapElement = HTMLElement & { innerMap?: InnerMap };
-type MapsNamespace = { importLibrary?: (name: string) => Promise<unknown>; __ib__?: () => void };
-type MapsWindow = Window & { google?: { maps?: MapsNamespace } };
-
-function installMapsBootstrap(key: string) {
-  const root = window as MapsWindow;
-  root.google = root.google || {};
-  root.google.maps = root.google.maps || {};
-  const maps = root.google.maps;
-  if (maps.importLibrary && !maps.__ib__) return;
-  const requested = new Set<string>();
-  let loading: Promise<void> | undefined;
-  const load = () =>
-    loading ||
-    (loading = new Promise<void>((resolve, reject) => {
-      const script = document.createElement("script");
-      const params = new URLSearchParams();
-      params.set("libraries", [...requested].join(","));
-      params.set("key", key);
-      params.set("v", "weekly");
-      params.set("callback", "google.maps.__ib__");
-      maps.__ib__ = () => resolve();
-      script.async = true;
-      script.src = `https://maps.googleapis.com/maps/api/js?${params.toString()}`;
-      script.onerror = () => {
-        loading = undefined;
-        reject(new Error("google-maps"));
-      };
-      document.head.append(script);
-    }));
-  const bootstrap: NonNullable<MapsNamespace["importLibrary"]> = (name) => {
-    requested.add(name);
-    return load().then(() => {
-      const current = root.google?.maps?.importLibrary;
-      if (current && current !== bootstrap) return current(name);
-      return undefined;
-    });
-  };
-  maps.importLibrary = bootstrap;
-}
 
 async function waitForInner(map: MapElement) {
   for (let attempt = 0; attempt < 40; attempt += 1) {
@@ -83,9 +45,7 @@ export default function GoogleMap({
     const camera = initialCamera.current;
     (async () => {
       try {
-        installMapsBootstrap(apiKey);
-        const maps = (window as MapsWindow).google?.maps;
-        await maps?.importLibrary?.("maps");
+        await loadGoogleMaps(apiKey);
         if (cancelled || !host.current) return;
         const map = document.createElement("gmp-map") as MapElement;
         map.setAttribute("center", `${camera.lat},${camera.lng}`);
