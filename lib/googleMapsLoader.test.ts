@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { loadGoogleMaps, resetGoogleMapsLoaderForTests } from "./googleMapsLoader";
+import { importGoogleMapsLibrary, loadGoogleMaps, resetGoogleMapsLoaderForTests } from "./googleMapsLoader";
 
 type FakeScript = {
   src: string;
@@ -151,6 +151,24 @@ describe("loadGoogleMaps", () => {
     assert.equal(scripts.length, 1);
     maps.__ib__?.();
     await retry;
+  });
+
+  it("returns the maps module without appending a second script", async () => {
+    const pending = loadGoogleMaps("test-key");
+    await flush();
+    let calls = 0;
+    const real = (name: string) => {
+      calls += 1;
+      return Promise.resolve({ name, Map: function Map() {} });
+    };
+    maps.importLibrary = real;
+    maps.__ib__?.();
+    await pending;
+
+    const module = await importGoogleMapsLibrary<{ name: string }>("test-key");
+    assert.equal(module.name, "maps");
+    assert.equal(scripts.length, 1);
+    assert.ok(calls >= 1);
   });
 
   it("still injects once after the loader state is reset but the page API remains", async () => {
