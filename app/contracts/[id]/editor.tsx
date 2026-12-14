@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { landControlClass } from "@/app/components/LandScreen";
 import { calculateContractPayoff, validateLTV } from "@/lib/financeEngine";
 import { CONTRACT_TYPE_LABELS, CONTRACT_TYPES, PRESET_INTEREST_RATES, formatBaht, type ContractType } from "@/lib/financeCalculator";
+import { landAssetLocation, landPinStatus, usableMapHref } from "@/lib/landLocation";
 import { createLandClient } from "@/lib/supabase/client";
 
 type Split = { id?: string; personName: string; roleLabel: string; percentage: string };
@@ -184,14 +185,15 @@ export default function ContractEditor({ contractId }: { contractId: string }) {
       }
     }
     if (landId) {
+      const location = landAssetLocation({ latitude, longitude, mapUrl });
       const land = await supabase.from("land_assets").update({
         deed_number: deedNumber.trim(),
         province: province.trim(),
         district: district.trim(),
         area_size: area.trim(),
-        latitude: latitude.trim() || null,
-        longitude: longitude.trim() || null,
-        map_url: mapUrl.trim() || null,
+        latitude: location.latitude,
+        longitude: location.longitude,
+        map_url: location.map_url,
         appraised_value: appraised.trim() || null,
         nearby_appraised_value: nearby.trim() || null,
         deed_images: photoPaths,
@@ -267,6 +269,9 @@ export default function ContractEditor({ contractId }: { contractId: string }) {
   if (!ready) return <p className="text-sm text-slate-300">กำลังเปิดสัญญา</p>;
   if (missing) return <p className="rounded-2xl bg-amber-300/10 px-4 py-3 text-sm text-amber-100">เปิดรายละเอียดสัญญาไม่สำเร็จ</p>;
 
+  const pinStatus = landPinStatus(latitude, longitude);
+  const mapHref = usableMapHref(mapUrl);
+
   return (
     <div className="flex flex-col gap-4">
       <header>
@@ -283,12 +288,17 @@ export default function ContractEditor({ contractId }: { contractId: string }) {
         <label className="text-sm">จังหวัด<input className={field} value={province} onChange={(event) => setProvince(event.target.value)} /></label>
         <label className="text-sm">อำเภอ<input className={field} value={district} onChange={(event) => setDistrict(event.target.value)} /></label>
         <label className="text-sm">เนื้อที่<input className={field} value={area} onChange={(event) => setArea(event.target.value)} /></label>
+        <label className="text-sm">ละติจูด<input data-testid="latitude" className={field} value={latitude} inputMode="decimal" onChange={(event) => setLatitude(event.target.value)} /></label>
+        <label className="text-sm">ลองจิจูด<input data-testid="longitude" className={field} value={longitude} inputMode="decimal" onChange={(event) => setLongitude(event.target.value)} /></label>
+        <p data-testid="land-pin-status" role="status" className={`text-sm sm:col-span-2 ${pinStatus.pinned ? "text-emerald-100" : "text-amber-100"}`}>
+          {pinStatus.label}
+        </p>
         <label className="text-sm">ราคาประเมิน<input className={field} value={appraised} onChange={(event) => setAppraised(event.target.value)} /></label>
         <label className="text-sm">ราคาประเมินข้างเคียง<input className={field} value={nearby} onChange={(event) => setNearby(event.target.value)} /></label>
         <label className="text-sm sm:col-span-2">ลิงก์แผนที่
           <input className={field} value={mapUrl} onChange={(event) => setMapUrl(event.target.value)} />
         </label>
-        {mapUrl ? <a className="text-sm text-emerald-200 underline" href={mapUrl} target="_blank" rel="noreferrer">เปิดแผนที่</a> : null}
+        {mapHref ? <a data-testid="map-link" className="text-sm text-emerald-200 underline" href={mapHref} target="_blank" rel="noreferrer">เปิดแผนที่</a> : null}
       </div>
       <div>
         <p className="text-sm">รูปโฉนด</p>

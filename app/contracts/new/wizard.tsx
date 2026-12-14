@@ -6,6 +6,7 @@ import { ImagePlus, Plus, Trash2 } from "lucide-react";
 import { createLandClient } from "@/lib/supabase/client";
 import { landAuthConfigured } from "@/lib/supabase/land";
 import { alertBeforeDays, ALERT_DAYS_PER_MONTH, type AlertUnit } from "@/lib/contractAlert";
+import { landAssetLocation, landPinStatus } from "@/lib/landLocation";
 import { parseGoogleMapsUrl } from "@/lib/mapLink";
 import {
   CONTRACT_TYPE_LABELS,
@@ -240,6 +241,7 @@ export default function ContractWizard() {
   }, [splits, principal]);
 
   const alert = alertBeforeDays(alertAmount, alertUnit);
+  const pinStatus = landPinStatus(latitude, longitude);
 
   function applyMapUrl(value: string) {
     setMapUrl(value);
@@ -323,11 +325,6 @@ export default function ContractWizard() {
       setStep(0);
       return;
     }
-    if (!latitude.trim() || !longitude.trim()) {
-      setFormError("ระบุตำแหน่งที่ดินจากลิงก์ พิกัด หรือหมุดบนแผนที่");
-      setStep(1);
-      return;
-    }
     if (!ltv) {
       setFormError("กรอกราคาประเมินที่ใช้เป็นฐาน และเงินต้นให้เป็นจำนวนเงิน");
       setStep(basis === "nearby" && !nearbyValue.trim() ? 1 : 2);
@@ -382,7 +379,7 @@ export default function ContractWizard() {
       setSavedCustomerId(customerId);
     }
 
-    const storedMap = mapUrl.trim() || `https://www.google.com/maps?q=${latitude.trim()},${longitude.trim()}`;
+    const location = landAssetLocation({ latitude, longitude, mapUrl });
     const { data: land, error: landError } = await supabase
       .from("land_assets")
       .insert({
@@ -392,9 +389,9 @@ export default function ContractWizard() {
         area_size: areaSize.trim(),
         province: province.trim(),
         district: district.trim(),
-        latitude: latitude.trim() || null,
-        longitude: longitude.trim() || null,
-        map_url: storedMap,
+        latitude: location.latitude,
+        longitude: location.longitude,
+        map_url: location.map_url,
         appraised_value: appraisedValue.trim() || null,
         nearby_appraised_value: nearbyValue.trim() || null,
         deed_images: photos.flatMap((photo) => (photo.storagePath ? [photo.storagePath] : [])),
@@ -580,6 +577,11 @@ export default function ContractWizard() {
                   <input data-testid="longitude" className={control} value={longitude} onChange={(event) => setLongitude(event.target.value)} inputMode="decimal" />
                 </Field>
               </div>
+              {pinStatus.pinned ? null : (
+                <p data-testid="missing-pin-warning" role="status" className="text-sm text-amber-100">
+                  {pinStatus.label}
+                </p>
+              )}
               <MapPicker latitude={latitude} longitude={longitude} onChange={(lat, lng) => { setLatitude(lat); setLongitude(lng); }} />
             </div>
             <div className="flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/5 p-4">

@@ -116,6 +116,14 @@ export function loadGoogleMaps(apiKey: string): Promise<void> {
   return state.current.then(() => importMapsLibrary());
 }
 
+/** คืนโมดูล maps หลังโหลดสคริปต์ครั้งเดียว ใช้สร้างแผนที่ของรอบที่เมานต์นั้น */
+export async function importGoogleMapsLibrary<T>(apiKey: string): Promise<T> {
+  await loadGoogleMaps(apiKey);
+  const importLibrary = mapsNamespace().importLibrary;
+  if (!importLibrary) throw new Error("google-maps");
+  return (await importLibrary("maps")) as T;
+}
+
 export function resetGoogleMapsLoaderForTests() {
   const root = globalThis as typeof globalThis & { [LOADER]?: LoaderSlot };
   delete root[LOADER];

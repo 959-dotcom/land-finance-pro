@@ -5,6 +5,7 @@ import { Plus, Trash2 } from "lucide-react";
 import LandNav from "@/app/components/LandNav";
 import MapPicker from "@/app/contracts/new/map-picker";
 import { parseGoogleMapsUrl } from "@/lib/mapLink";
+import { landAssetLocation } from "@/lib/landLocation";
 import { createLandClient } from "@/lib/supabase/client";
 import {
   compareAppraisals,
@@ -178,16 +179,16 @@ export default function ValuationScreen({
       customerId = String(data.id);
       setSelectedId(customerId);
     }
-    const storedMap = mapUrl.trim() || (latitude.trim() && longitude.trim() ? `https://www.google.com/maps?q=${latitude.trim()},${longitude.trim()}` : null);
+    const location = landAssetLocation({ latitude, longitude, mapUrl });
     const { data: land, error: landError } = await supabase
       .from("land_assets")
       .insert({
         owner_id: userId,
         customer_id: customerId,
         deed_number: deedNumber.trim(),
-        latitude: latitude.trim() || null,
-        longitude: longitude.trim() || null,
-        map_url: storedMap,
+        latitude: location.latitude,
+        longitude: location.longitude,
+        map_url: location.map_url,
         appraised_value: plotValue.trim() || null,
         nearby_appraised_value: nearbyValue.trim() || null,
       })
